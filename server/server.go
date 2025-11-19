@@ -10,14 +10,18 @@ import (
 
 // Server holds the game state and handles HTTP requests
 type Server struct {
-	Game *game.Game
-	mu   sync.Mutex
+	Game    *game.Game
+	mu      sync.Mutex
+	Players map[string]game.Color // Token -> Color
+	WhiteID string
+	BlackID string
 }
 
 // NewServer creates a new game server
 func NewServer() *Server {
 	return &Server{
-		Game: game.NewGame(),
+		Game:    game.NewGame(),
+		Players: make(map[string]game.Color),
 	}
 }
 
@@ -27,10 +31,68 @@ func (s *Server) Start(port string) error {
 	http.HandleFunc("/api/state", s.handleState)
 	http.HandleFunc("/api/move", s.handleMove)
 	http.HandleFunc("/api/moves", s.handleMoves)
+	http.HandleFunc("/api/join", s.handleJoin)
 	http.HandleFunc("/api/reset", s.handleReset)
 
 	fmt.Printf("Server started at http://localhost%s\n", port)
 	return http.ListenAndServe(port, nil)
+}
+
+func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		Color string `json:"color"` // "white", "black", or "spectator"
+	}
+	json.NewDecoder(r.Body).Decode(&req) // Ignore error, optional
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	// Generate simple token
+	token := fmt.Sprintf("player-%d", len(s.Players)+1)
+	
+	var assignedColor string
+	var colorEnum game.Color
+
+	// Logic to assign color
+	// If requested specific color, try to give it
+	// Else give available
+	
+	wantsWhite := req.Color == "white"
+	wantsBlack := req.Color == "black"
+
+	if wantsWhite && s.WhiteID == "" {
+		s.WhiteID = token
+		colorEnum = game.White
+		assignedColor = "white"
+	} else if wantsBlack && s.BlackID == "" {
+		s.BlackID = token
+		colorEnum = game.Black
+		assignedColor = "black"
+	} else if s.WhiteID == "" {
+		s.WhiteID = token
+		colorEnum = game.White
+		assignedColor = "white"
+	} else if s.BlackID == "" {
+		s.BlackID = token
+		colorEnum = game.Black
+		assignedColor = "black"
+	} else {
+		assignedColor = "spectator"
+	}
+
+	if assignedColor != "spectator" {
+		s.Players[token] = colorEnum
+	}
+
+	json.NewEncoder(w).Encode(map[string]string{
+		"token": token,
+		"color": assignedColor,
+	})
 }
 
 func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
@@ -46,11 +108,6 @@ func (s *Server) handleMoves(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Missing pos parameter", http.StatusBadRequest)
 		return
 	}
-
-	// Parse position (using helper from before, need to make sure it's available or duplicated)
-	// Since parseMove is at bottom, let's duplicate/extract parsePos logic if needed or use a helper.
-	// Actually parseMove uses a local closure. Let's extract parsePosition to package level or method if possible, 
-	// but for now I'll just implement the parsing here to be safe and quick.
 	
 	col := int(posStr[0] - 'a')
 	row := 8 - int(posStr[1]-'0')
@@ -61,7 +118,6 @@ func (s *Server) handleMoves(w http.ResponseWriter, r *http.Request) {
 
 	moves := s.Game.Board.GetValidMoves(from)
 	
-	// Convert to strings
 	var moveStrs []string
 	for _, m := range moves {
 		moveStrs = append(moveStrs, m.String())
@@ -79,8 +135,9 @@ func (s *Server) handleMove(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		From string `json:"from"`
-		To   string `json:"to"`
+		From  string `json:"from"`
+		To    string `json:"to"`
+		Token string `json:"token"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -90,6 +147,18 @@ func (s *Server) handleMove(w http.ResponseWriter, r *http.Request) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+
+	// Validate Player
+	playerColor, ok := s.Players[req.Token]
+	if !ok {
+		http.Error(w, "Unauthorized: Invalid token or spectator", http.StatusUnauthorized)
+		return
+	}
+
+	if playerColor != s.Game.Turn {
+		http.Error(w, "Not your turn", http.StatusBadRequest)
+		return
+	}
 
 	from, to, err := parseMove(req.From, req.To)
 	if err != nil {
@@ -102,7 +171,7 @@ func (s *Server) handleMove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.Game.SwitchTurn() // Need to export this or add method to Game
+	s.Game.SwitchTurn()
 
 	json.NewEncoder(w).Encode(s.gameStateToJSON())
 }
@@ -111,6 +180,8 @@ func (s *Server) handleReset(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Game = game.NewGame()
+	// Optional: Reset players too? Or keep them seated?
+	// Let's keep them seated for now.
 	json.NewEncoder(w).Encode(s.gameStateToJSON())
 }
 

@@ -1,20 +1,32 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Go Chess</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
     <div class="container">
         <h1>Go Chess</h1>
-        <div id="status">White's Turn</div>
+        <div id="status">Connecting...</div>
         <div id="board" class="board"></div>
         <div class="controls">
             <button onclick="resetGame()">New Game</button>
         </div>
     </div>
+
+    <div id="lobby-modal" class="modal">
+        <div class="modal-content">
+            <h2>Choose Your Side</h2>
+            <button onclick="joinGame('white')">Play as White</button>
+            <button onclick="joinGame('black')">Play as Black</button>
+            <button onclick="joinGame('spectator')">Spectate</button>
+        </div>
+    </div>
     <script src="script.js"></script>
 </body>
+
 </html>

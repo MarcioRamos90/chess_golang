@@ -1,24 +1,36 @@
 const boardElement = document.getElementById('board');
 const statusElement = document.getElementById('status');
+const lobbyModal = document.getElementById('lobby-modal');
 
 let selectedSquare = null;
 let isWhiteTurn = true; // Sync with server state
+let myToken = null;
+let myColor = null; // "white", "black", "spectator"
 
 function initBoard() {
-    boardElement.innerHTML = '';
-    for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-            const square = document.createElement('div');
-            square.classList.add('square');
-            square.classList.add((r + c) % 2 === 0 ? 'light' : 'dark');
-            square.dataset.row = r;
-            square.dataset.col = c;
-            square.dataset.coord = String.fromCharCode(97 + c) + (8 - r); // e.g., "a8"
-            square.addEventListener('click', handleSquareClick);
-            boardElement.appendChild(square);
-        }
+    // Show lobby
+    lobbyModal.style.display = "block";
+}
+
+async function joinGame(color) {
+    try {
+        const response = await fetch('/api/join', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ color })
+        });
+        const data = await response.json();
+        myToken = data.token;
+        myColor = data.color;
+
+        lobbyModal.style.display = "none";
+        fetchState();
+
+        // Start polling for updates
+        setInterval(fetchState, 1000);
+    } catch (error) {
+        console.error("Error joining:", error);
     }
-    fetchState();
 }
 
 async function fetchState() {
@@ -33,22 +45,58 @@ async function fetchState() {
 }
 
 function renderBoard(boardData) {
-    const squares = document.querySelectorAll('.square');
-    squares.forEach(sq => {
-        const r = parseInt(sq.dataset.row);
-        const c = parseInt(sq.dataset.col);
-        const piece = boardData[r][c];
+    boardElement.innerHTML = ''; // Re-render full board to handle rotation easily
 
-        sq.className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark'); // Reset classes
-        if (selectedSquare && selectedSquare.dataset.coord === sq.dataset.coord) {
-            sq.classList.add('selected');
-        }
+    const isBlackView = myColor === 'black';
 
-        if (piece) {
-            sq.classList.add(piece); // e.g., "wP"
-            sq.classList.add('piece');
+    // If Black, we want row 0 at bottom (visual row 7), row 7 at top (visual row 0)
+    // Standard loop: r=0 (top) to 7 (bottom).
+    // If Black view: r=7 (top) to 0 (bottom).
+
+    const startR = isBlackView ? 7 : 0;
+    const endR = isBlackView ? -1 : 8;
+    const stepR = isBlackView ? -1 : 1;
+
+    const startC = isBlackView ? 7 : 0;
+    const endC = isBlackView ? -1 : 8;
+    const stepC = isBlackView ? -1 : 1;
+
+    for (let r = startR; r !== endR; r += stepR) {
+        for (let c = startC; c !== endC; c += stepC) {
+            const square = document.createElement('div');
+            square.classList.add('square');
+            square.classList.add((r + c) % 2 === 0 ? 'light' : 'dark');
+            square.dataset.row = r;
+            square.dataset.col = c;
+            square.dataset.coord = String.fromCharCode(97 + c) + (8 - r);
+            square.addEventListener('click', handleSquareClick);
+
+            const piece = boardData[r][c];
+            if (piece) {
+                square.classList.add(piece);
+                square.classList.add('piece');
+            }
+
+            // Re-apply selection
+            if (selectedSquare && selectedSquare.dataset.coord === square.dataset.coord) {
+                square.classList.add('selected');
+                // Update our reference to the new DOM element
+                selectedSquare = square;
+            }
+
+            boardElement.appendChild(square);
         }
-    });
+    }
+
+    // Re-apply highlights if we have a selection
+    if (selectedSquare) {
+        // We need to re-fetch or re-apply highlights because the DOM was wiped.
+        // Ideally we cache valid moves, but for now let's just re-trigger the highlight fetch
+        // or simpler: just don't clear them if we can help it. 
+        // Since we wiped DOM, we MUST re-apply 'highlight' class to the new squares.
+        // Let's just call showValidMoves again if we have a selection.
+        showValidMoves(selectedSquare.dataset.coord);
+    }
 }
 
 function updateStatus(data) {
@@ -67,6 +115,10 @@ function updateStatus(data) {
         statusText += " (CHECK!)";
     }
 
+    if (myColor) {
+        statusText += ` (You are ${myColor})`;
+    }
+
     statusElement.textContent = statusText;
     isWhiteTurn = data.turn === "White";
 
@@ -77,6 +129,11 @@ function updateStatus(data) {
 
 async function handleSquareClick(e) {
     if (isWhiteTurn === null) return; // Game over
+    if (myColor === 'spectator') return;
+
+    // Turn check against myColor
+    if (isWhiteTurn && myColor !== 'white') return;
+    if (!isWhiteTurn && myColor !== 'black') return;
 
     const square = e.target.classList.contains('square') ? e.target : e.target.parentElement;
     const coord = square.dataset.coord;
@@ -95,7 +152,7 @@ async function handleSquareClick(e) {
     if (hasPiece) {
         const isWhitePiece = square.classList.toString().includes('w');
         // Allow selecting own piece
-        if ((isWhiteTurn && isWhitePiece) || (!isWhiteTurn && !isWhitePiece)) {
+        if ((myColor === 'white' && isWhitePiece) || (myColor === 'black' && !isWhitePiece)) {
             // If already selected, maybe deselect? Or just keep selected. 
             // Let's just select (or re-select) and show moves.
 
@@ -151,13 +208,12 @@ async function makeMove(from, to) {
         const response = await fetch('/api/move', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ from, to })
+            body: JSON.stringify({ from, to, token: myToken })
         });
 
         if (response.ok) {
             const data = await response.json();
-            selectedSquare.classList.remove('selected');
-            selectedSquare = null;
+            selectedSquare = null; // Clear selection locally immediately
             clearHighlights();
             renderBoard(data.board);
             updateStatus(data);
