@@ -26,6 +26,7 @@ func (s *Server) Start(port string) error {
 	http.Handle("/", http.FileServer(http.Dir("./web")))
 	http.HandleFunc("/api/state", s.handleState)
 	http.HandleFunc("/api/move", s.handleMove)
+	http.HandleFunc("/api/moves", s.handleMoves)
 	http.HandleFunc("/api/reset", s.handleReset)
 
 	fmt.Printf("Server started at http://localhost%s\n", port)
@@ -37,6 +38,38 @@ func (s *Server) handleState(w http.ResponseWriter, r *http.Request) {
 	defer s.mu.Unlock()
 
 	json.NewEncoder(w).Encode(s.gameStateToJSON())
+}
+
+func (s *Server) handleMoves(w http.ResponseWriter, r *http.Request) {
+	posStr := r.URL.Query().Get("pos")
+	if posStr == "" {
+		http.Error(w, "Missing pos parameter", http.StatusBadRequest)
+		return
+	}
+
+	// Parse position (using helper from before, need to make sure it's available or duplicated)
+	// Since parseMove is at bottom, let's duplicate/extract parsePos logic if needed or use a helper.
+	// Actually parseMove uses a local closure. Let's extract parsePosition to package level or method if possible, 
+	// but for now I'll just implement the parsing here to be safe and quick.
+	
+	col := int(posStr[0] - 'a')
+	row := 8 - int(posStr[1]-'0')
+	from := game.Position{Row: row, Col: col}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	moves := s.Game.Board.GetValidMoves(from)
+	
+	// Convert to strings
+	var moveStrs []string
+	for _, m := range moves {
+		moveStrs = append(moveStrs, m.String())
+	}
+
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"moves": moveStrs,
+	})
 }
 
 func (s *Server) handleMove(w http.ResponseWriter, r *http.Request) {

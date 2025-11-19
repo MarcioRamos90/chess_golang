@@ -180,6 +180,42 @@ func (b *Board) HasLegalMoves(color Color) bool {
 	return false
 }
 
+// GetValidMoves returns all valid moves for a piece at the given position
+func (b *Board) GetValidMoves(from Position) []Position {
+	var moves []Position
+	piece := b.Squares[from.Row][from.Col]
+	if piece == nil {
+		return moves
+	}
+
+	for r := 0; r < 8; r++ {
+		for c := 0; c < 8; c++ {
+			to := Position{Row: r, Col: c}
+			// Basic validity check
+			target := b.Squares[r][c]
+			if target != nil && target.Color == piece.Color {
+				continue
+			}
+
+			if b.isValidPieceMove(piece, from, to, target != nil) {
+				// Simulate to check for check
+				originalTarget := b.Squares[r][c]
+				b.Squares[r][c] = piece
+				b.Squares[from.Row][from.Col] = nil
+
+				if !b.IsKingInCheck(piece.Color) {
+					moves = append(moves, to)
+				}
+
+				// Undo
+				b.Squares[from.Row][from.Col] = piece
+				b.Squares[r][c] = originalTarget
+			}
+		}
+	}
+	return moves
+}
+
 func (b *Board) isValidPieceMove(p *Piece, from, to Position, isCapture bool) bool {
 	dRow := to.Row - from.Row
 	dCol := to.Col - from.Col

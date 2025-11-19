@@ -81,33 +81,72 @@ async function handleSquareClick(e) {
     const square = e.target.classList.contains('square') ? e.target : e.target.parentElement;
     const coord = square.dataset.coord;
     const hasPiece = square.classList.contains('piece');
+    const isHighlight = square.classList.contains('highlight');
 
-    // If nothing selected, select if it's a piece of current turn
-    if (!selectedSquare) {
-        if (hasPiece) {
-            // Basic client-side turn check (visual only, server validates)
-            // Assuming w* is white, b* is black
-            const isWhitePiece = square.classList.toString().includes('w');
-            if ((isWhiteTurn && isWhitePiece) || (!isWhiteTurn && !isWhitePiece)) {
-                selectedSquare = square;
-                square.classList.add('selected');
-            }
-        }
+    // If clicking a highlighted square (valid move), execute move
+    if (isHighlight && selectedSquare) {
+        const from = selectedSquare.dataset.coord;
+        const to = coord;
+        await makeMove(from, to);
         return;
     }
 
-    // If something selected
-    if (selectedSquare === square) {
-        // Deselect
+    // If clicking own piece (or any piece if we want to allow changing selection freely)
+    if (hasPiece) {
+        const isWhitePiece = square.classList.toString().includes('w');
+        // Allow selecting own piece
+        if ((isWhiteTurn && isWhitePiece) || (!isWhiteTurn && !isWhitePiece)) {
+            // If already selected, maybe deselect? Or just keep selected. 
+            // Let's just select (or re-select) and show moves.
+
+            if (selectedSquare) {
+                selectedSquare.classList.remove('selected');
+            }
+
+            selectedSquare = square;
+            square.classList.add('selected');
+
+            // Fetch and show valid moves
+            await showValidMoves(coord);
+            return;
+        }
+    }
+
+    // If clicking empty square or enemy piece that is NOT a highlight -> Deselect
+    if (selectedSquare) {
         selectedSquare.classList.remove('selected');
         selectedSquare = null;
-        return;
+        clearHighlights();
     }
+}
 
-    // Attempt move
-    const from = selectedSquare.dataset.coord;
-    const to = coord;
+async function showValidMoves(pos) {
+    clearHighlights();
+    try {
+        const response = await fetch(`/api/moves?pos=${pos}`);
+        const data = await response.json();
 
+        data.moves.forEach(moveCoord => {
+            // Find square with this coord
+            // We didn't store map of squares, so query selector
+            // Optimization: store squares in 2D array or map
+            const squares = document.querySelectorAll('.square');
+            squares.forEach(sq => {
+                if (sq.dataset.coord === moveCoord) {
+                    sq.classList.add('highlight');
+                }
+            });
+        });
+    } catch (error) {
+        console.error("Error fetching moves:", error);
+    }
+}
+
+function clearHighlights() {
+    document.querySelectorAll('.highlight').forEach(el => el.classList.remove('highlight'));
+}
+
+async function makeMove(from, to) {
     try {
         const response = await fetch('/api/move', {
             method: 'POST',
@@ -119,12 +158,12 @@ async function handleSquareClick(e) {
             const data = await response.json();
             selectedSquare.classList.remove('selected');
             selectedSquare = null;
+            clearHighlights();
             renderBoard(data.board);
             updateStatus(data);
         } else {
             const err = await response.text();
             alert("Invalid move: " + err);
-            // Don't deselect on error, let user retry or choose another
         }
     } catch (error) {
         console.error('Error making move:', error);

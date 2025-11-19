@@ -65,6 +65,19 @@ h1 {
     background-color: var(--selected) !important;
 }
 
+.highlight {
+    position: relative;
+}
+
+.highlight::after {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    background-color: rgba(0, 0, 0, 0.2);
+    border-radius: 50%;
+}
+
 .piece {
     cursor: grab;
 }
@@ -74,19 +87,71 @@ h1 {
 }
 
 /* Simple text-based pieces for now, can replace with images later */
-.wP::before { content: "♙"; color: white; text-shadow: 0 0 2px black; }
-.wR::before { content: "♖"; color: white; text-shadow: 0 0 2px black; }
-.wN::before { content: "♘"; color: white; text-shadow: 0 0 2px black; }
-.wB::before { content: "♗"; color: white; text-shadow: 0 0 2px black; }
-.wQ::before { content: "♕"; color: white; text-shadow: 0 0 2px black; }
-.wK::before { content: "♔"; color: white; text-shadow: 0 0 2px black; }
+.wP::before {
+    content: "♙";
+    color: white;
+    text-shadow: 0 0 2px black;
+}
 
-.bP::before { content: "♟"; color: black; }
-.bR::before { content: "♜"; color: black; }
-.bN::before { content: "♞"; color: black; }
-.bB::before { content: "♝"; color: black; }
-.bQ::before { content: "♛"; color: black; }
-.bK::before { content: "♚"; color: black; }
+.wR::before {
+    content: "♖";
+    color: white;
+    text-shadow: 0 0 2px black;
+}
+
+.wN::before {
+    content: "♘";
+    color: white;
+    text-shadow: 0 0 2px black;
+}
+
+.wB::before {
+    content: "♗";
+    color: white;
+    text-shadow: 0 0 2px black;
+}
+
+.wQ::before {
+    content: "♕";
+    color: white;
+    text-shadow: 0 0 2px black;
+}
+
+.wK::before {
+    content: "♔";
+    color: white;
+    text-shadow: 0 0 2px black;
+}
+
+.bP::before {
+    content: "♟";
+    color: black;
+}
+
+.bR::before {
+    content: "♜";
+    color: black;
+}
+
+.bN::before {
+    content: "♞";
+    color: black;
+}
+
+.bB::before {
+    content: "♝";
+    color: black;
+}
+
+.bQ::before {
+    content: "♛";
+    color: black;
+}
+
+.bK::before {
+    content: "♚";
+    color: black;
+}
 
 button {
     margin-top: 20px;
