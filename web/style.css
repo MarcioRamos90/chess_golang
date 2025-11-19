@@ -1,0 +1,104 @@
+:root {
+    --bg-color: #1a1a1a;
+    --text-color: #ffffff;
+    --board-light: #eeeed2;
+    --board-dark: #769656;
+    --highlight: rgba(255, 255, 0, 0.5);
+    --selected: rgba(100, 200, 100, 0.7);
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+}
+
+.container {
+    text-align: center;
+}
+
+h1 {
+    margin-bottom: 10px;
+}
+
+#status {
+    margin-bottom: 20px;
+    font-size: 1.2em;
+    font-weight: bold;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(8, 60px);
+    grid-template-rows: repeat(8, 60px);
+    border: 5px solid #333;
+    margin: 0 auto;
+}
+
+.square {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 40px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.light {
+    background-color: var(--board-light);
+    color: black;
+}
+
+.dark {
+    background-color: var(--board-dark);
+    color: black;
+}
+
+.selected {
+    background-color: var(--selected) !important;
+}
+
+.piece {
+    cursor: grab;
+}
+
+.piece:active {
+    cursor: grabbing;
+}
+
+/* Simple text-based pieces for now, can replace with images later */
+.wP::before { content: "♙"; color: white; text-shadow: 0 0 2px black; }
+.wR::before { content: "♖"; color: white; text-shadow: 0 0 2px black; }
+.wN::before { content: "♘"; color: white; text-shadow: 0 0 2px black; }
+.wB::before { content: "♗"; color: white; text-shadow: 0 0 2px black; }
+.wQ::before { content: "♕"; color: white; text-shadow: 0 0 2px black; }
+.wK::before { content: "♔"; color: white; text-shadow: 0 0 2px black; }
+
+.bP::before { content: "♟"; color: black; }
+.bR::before { content: "♜"; color: black; }
+.bN::before { content: "♞"; color: black; }
+.bB::before { content: "♝"; color: black; }
+.bQ::before { content: "♛"; color: black; }
+.bK::before { content: "♚"; color: black; }
+
+button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 1em;
+    cursor: pointer;
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    border-radius: 5px;
+}
+
+button:hover {
+    background-color: #45a049;
+}
