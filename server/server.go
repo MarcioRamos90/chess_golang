@@ -119,8 +119,11 @@ func (s *Server) gameStateToJSON() map[string]interface{} {
 	}
 
 	return map[string]interface{}{
-		"board": board,
-		"turn":  s.Game.Turn.String(),
+		"board":   board,
+		"turn":    s.Game.Turn.String(),
+		"state":   s.Game.State.String(),
+		"winner":  s.Game.Winner, // Will be null/nil if no winner
+		"inCheck": s.Game.Board.IsKingInCheck(s.Game.Turn),
 	}
 }
 

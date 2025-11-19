@@ -26,7 +26,7 @@ async function fetchState() {
         const response = await fetch('/api/state');
         const data = await response.json();
         renderBoard(data.board);
-        updateStatus(data.turn);
+        updateStatus(data);
     } catch (error) {
         console.error('Error fetching state:', error);
     }
@@ -38,7 +38,7 @@ function renderBoard(boardData) {
         const r = parseInt(sq.dataset.row);
         const c = parseInt(sq.dataset.col);
         const piece = boardData[r][c];
-        
+
         sq.className = 'square ' + ((r + c) % 2 === 0 ? 'light' : 'dark'); // Reset classes
         if (selectedSquare && selectedSquare.dataset.coord === sq.dataset.coord) {
             sq.classList.add('selected');
@@ -51,12 +51,33 @@ function renderBoard(boardData) {
     });
 }
 
-function updateStatus(turn) {
-    statusElement.textContent = turn + "'s Turn";
-    isWhiteTurn = turn === "White";
+function updateStatus(data) {
+    let statusText = data.turn + "'s Turn";
+
+    if (data.state === "Checkmate") {
+        statusText = "Checkmate! Game Over.";
+        if (data.winner !== null) {
+            // Assuming default int serialization: 0=White, 1=Black
+            const winnerName = data.winner === 0 ? "White" : "Black";
+            statusText = "Checkmate! " + winnerName + " Wins!";
+        }
+    } else if (data.state === "Stalemate") {
+        statusText = "Stalemate! Draw.";
+    } else if (data.inCheck) {
+        statusText += " (CHECK!)";
+    }
+
+    statusElement.textContent = statusText;
+    isWhiteTurn = data.turn === "White";
+
+    if (data.state !== "Playing") {
+        isWhiteTurn = null; // Disable moves
+    }
 }
 
 async function handleSquareClick(e) {
+    if (isWhiteTurn === null) return; // Game over
+
     const square = e.target.classList.contains('square') ? e.target : e.target.parentElement;
     const coord = square.dataset.coord;
     const hasPiece = square.classList.contains('piece');
@@ -99,7 +120,7 @@ async function handleSquareClick(e) {
             selectedSquare.classList.remove('selected');
             selectedSquare = null;
             renderBoard(data.board);
-            updateStatus(data.turn);
+            updateStatus(data);
         } else {
             const err = await response.text();
             alert("Invalid move: " + err);

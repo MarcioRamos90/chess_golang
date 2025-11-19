@@ -73,10 +73,111 @@ func (b *Board) Move(from, to Position, turn Color) error {
 		return fmt.Errorf("invalid move for %s", piece.Type)
 	}
 
-	// Execute move
+	// Simulate move to check for self-check
+	// Save state
+	originalTarget := b.Squares[to.Row][to.Col]
 	b.Squares[to.Row][to.Col] = piece
 	b.Squares[from.Row][from.Col] = nil
+
+	// Check if King is in check
+	if b.IsKingInCheck(turn) {
+		// Undo move
+		b.Squares[from.Row][from.Col] = piece
+		b.Squares[to.Row][to.Col] = originalTarget
+		return fmt.Errorf("move leaves king in check")
+	}
+
+	// Move is valid, keep it (no undo)
 	return nil
+}
+
+// IsKingInCheck checks if the king of the given color is under attack
+func (b *Board) IsKingInCheck(color Color) bool {
+	// Find King
+	var kingPos Position
+	found := false
+	for r := 0; r < 8; r++ {
+		for c := 0; c < 8; c++ {
+			p := b.Squares[r][c]
+			if p != nil && p.Type == King && p.Color == color {
+				kingPos = Position{Row: r, Col: c}
+				found = true
+				break
+			}
+		}
+		if found {
+			break
+		}
+	}
+
+	if !found {
+		return false // Should not happen in valid game
+	}
+
+	opponent := White
+	if color == White {
+		opponent = Black
+	}
+
+	return b.IsSquareAttacked(kingPos, opponent)
+}
+
+// IsSquareAttacked checks if a square is attacked by any piece of the given color
+func (b *Board) IsSquareAttacked(pos Position, byColor Color) bool {
+	for r := 0; r < 8; r++ {
+		for c := 0; c < 8; c++ {
+			p := b.Squares[r][c]
+			if p != nil && p.Color == byColor {
+				from := Position{Row: r, Col: c}
+				// Check if this piece can move to 'pos' (capture logic)
+				if b.isValidPieceMove(p, from, pos, true) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// HasLegalMoves checks if the player has any valid moves
+func (b *Board) HasLegalMoves(color Color) bool {
+	for r := 0; r < 8; r++ {
+		for c := 0; c < 8; c++ {
+			p := b.Squares[r][c]
+			if p != nil && p.Color == color {
+				from := Position{Row: r, Col: c}
+				// Try all possible moves for this piece
+				// Optimization: Just find ONE valid move
+				for tr := 0; tr < 8; tr++ {
+					for tc := 0; tc < 8; tc++ {
+						to := Position{Row: tr, Col: tc}
+						// Check basic validity first to avoid expensive simulation
+						target := b.Squares[tr][tc]
+						if target != nil && target.Color == color {
+							continue
+						}
+						if b.isValidPieceMove(p, from, to, target != nil) {
+							// Simulate
+							originalTarget := b.Squares[tr][tc]
+							b.Squares[tr][tc] = p
+							b.Squares[r][c] = nil
+							
+							inCheck := b.IsKingInCheck(color)
+							
+							// Undo
+							b.Squares[r][c] = p
+							b.Squares[tr][tc] = originalTarget
+
+							if !inCheck {
+								return true
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (b *Board) isValidPieceMove(p *Piece, from, to Position, isCapture bool) bool {

@@ -7,10 +7,34 @@ import (
 	"strings"
 )
 
+// GameState represents the state of the game
+type GameState int
+
+const (
+	Playing GameState = iota
+	Checkmate
+	Stalemate
+)
+
+func (s GameState) String() string {
+	switch s {
+	case Playing:
+		return "Playing"
+	case Checkmate:
+		return "Checkmate"
+	case Stalemate:
+		return "Stalemate"
+	default:
+		return "Unknown"
+	}
+}
+
 // Game represents the state of the chess game
 type Game struct {
-	Board *Board
-	Turn  Color
+	Board  *Board
+	Turn   Color
+	State  GameState
+	Winner *Color // nil if no winner yet
 }
 
 // NewGame creates a new game instance
@@ -18,6 +42,7 @@ func NewGame() *Game {
 	return &Game{
 		Board: NewBoard(),
 		Turn:  White,
+		State: Playing,
 	}
 }
 
@@ -27,6 +52,14 @@ func (g *Game) Start() {
 
 	for {
 		g.Board.Print()
+		if g.State == Checkmate {
+			fmt.Printf("Checkmate! %s wins.\n", g.Winner)
+			break
+		} else if g.State == Stalemate {
+			fmt.Println("Stalemate!")
+			break
+		}
+
 		fmt.Printf("%s's turn. Enter move (e.g., e2 e4) or 'quit': ", g.Turn)
 
 		input, _ := reader.ReadString('\n')
@@ -93,5 +126,20 @@ func (g *Game) SwitchTurn() {
 		g.Turn = Black
 	} else {
 		g.Turn = White
+	}
+
+	// Check for Checkmate / Stalemate
+	if !g.Board.HasLegalMoves(g.Turn) {
+		if g.Board.IsKingInCheck(g.Turn) {
+			g.State = Checkmate
+			// Winner is the previous player (who just moved)
+			winner := White
+			if g.Turn == White {
+				winner = Black
+			}
+			g.Winner = &winner
+		} else {
+			g.State = Stalemate
+		}
 	}
 }
